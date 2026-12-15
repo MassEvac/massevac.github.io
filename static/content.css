@@ -28,3 +28,6 @@ span#number {
     font-size: 15px;
     font-weight: bold;
 }
+
+/* Grey base map, like the retired bw-mapnik tiles; overlays keep their colour */
+.leaflet-tile-pane { filter: grayscale(100%); }

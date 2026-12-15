@@ -1,14 +1,12 @@
 var markers = [];
 
 var mbAttr = 'Simulations &copy; <a href="http://www.bristol.ac.uk/engineering/people/bharat-b-kunwar/index.html">Bharat Kunwar</a>, ' + 
-        'Map data &copy; <a href="http://openstreetmap.org">OpenStreetMap</a> contributors, ' +
-        '<a href="http://creativecommons.org/licenses/by-sa/2.0/">CC-BY-SA</a>, ' +
-        'Imagery &copy; <a href="http://mapbox.com">Mapbox</a>';
-    
-var mbUrl = 'http://{s}.tiles.wmflabs.org/bw-mapnik/{z}/{x}/{y}.png'
+        'Map data &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 
-var streets  = L.tileLayer(mbUrl, {id: 'mapbox.streets',   attribution: mbAttr}),
-    grayscale   = L.tileLayer(mbUrl, {id: 'mapbox.light', attribution: mbAttr});
+var mbUrl = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
+
+var streets  = L.tileLayer(mbUrl, {maxZoom: 19, attribution: mbAttr}),
+    grayscale   = L.tileLayer(mbUrl, {maxZoom: 19, attribution: mbAttr});
 
 var cities = L.layerGroup();      
 
@@ -131,7 +129,7 @@ var info = L.control();
 info.onAdd = function () {
     this._div = L.DomUtil.create('div', 'info');
     this._div.innerHTML = "<h3>MassEvac . "+
-                          "<a href='http://brtknr.github.io/' target='_blank'>Blog</a> . "+
+                          "<a href='https://brtkwr.com/' target='_blank'>Blog</a> . "+
                           "<a href='https://scholar.google.co.uk/citations?user=1j1MYeoAAAAJ' target='_blank'>Scholar</a>";
     return this._div;
 };
