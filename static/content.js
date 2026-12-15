@@ -1,196 +1,196 @@
-var markers = [];
+(function () {
+    'use strict';
 
-var mbAttr = 'Simulations &copy; <a href="http://www.bristol.ac.uk/engineering/people/bharat-b-kunwar/index.html">Bharat Kunwar</a>, ' + 
-        'Map data &copy; <a href="http://openstreetmap.org">OpenStreetMap</a> contributors, ' +
-        '<a href="http://creativecommons.org/licenses/by-sa/2.0/">CC-BY-SA</a>, ' +
-        'Imagery &copy; <a href="http://mapbox.com">Mapbox</a>';
-    
-var mbUrl = 'http://{s}.tiles.wmflabs.org/bw-mapnik/{z}/{x}/{y}.png'
+    var DETAIL_ZOOM = 10;
+    var FREE_FLOW_SPEED = 1.34; // metres per second
+    var COLOURS = ['#ff6347', '#f57a44', '#ea8d41', '#de9e3e', '#d1af3a', '#c1bd36',
+                   '#b0cc31', '#9cd82a', '#82e622', '#5ff217', '#00ff00'];
 
-var streets  = L.tileLayer(mbUrl, {id: 'mapbox.streets',   attribution: mbAttr}),
-    grayscale   = L.tileLayer(mbUrl, {id: 'mapbox.light', attribution: mbAttr});
+    var attribution =
+        'Simulations &copy; <a href="https://brtkwr.com/">Bharat Kunwar</a>, ' +
+        'Map data &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 
-var cities = L.layerGroup();      
+    var map = L.map('map', { zoomControl: false, minZoom: 5 });
+    L.control.zoom({ position: 'topright' }).addTo(map);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: attribution
+    }).addTo(map);
+    map.setView([54.5, -3], 6);
 
-var map = L.map('map', {
-    layers: [cities,grayscale]
-});
-
-function score(D90,T90){
-    T90f = D90/1.34/60
-    return Math.round(T90f/T90*10) 
-}
-
-function onEachFeature(feature, layer) {
-    keys = ['D10%','T10%','D50%','T50%','D90%','T90%']
-    s = score(feature.properties['D90%'],feature.properties['T90%'])
-
-    if (feature.geometry.type == 'Polygon'){
-        var popupContent = "<h2>" + feature.properties['name'] + ": Overview</h2>";
-    } else {
-        var popupContent = "<h2>" + feature.properties['name'] + ": Exit Detail</h2>";
+    // Score out of 10: free-flow time to cover D90% over the simulated T90% (minutes).
+    function score(p) {
+        var freeFlowMinutes = p['D90%'] / FREE_FLOW_SPEED / 60;
+        var s = Math.round(freeFlowMinutes / p['T90%'] * 10);
+        return Math.max(0, Math.min(10, s));
     }
 
-    popupContent += "<span id='number'>" + s + "/10</span> evacuation score (higher is better)<br/>";
-
-    popupContent += "<span id='number'>" + feature.properties['pop'] + "</span> assumed evacuees.</br>";
-    
-    if (feature.geometry.type == 'Polygon'){
-        popupContent += "<span id='number'>" + feature.properties['no_of_destins'] + "</span> identifiable exits.<br/>";
-        // popupContent += "<a href='"+feature.properties['video']+"' class='html5lightbox' data-group='"+feature.properties['name']+"' title='Evacuation Simulation Video ("+feature.properties['name']+")'>Video</a><br/>";
-        popupContent += "<video width='320' height='240' controls><source src='"+feature.properties['video']+"' type='video/mp4'>Your browser does not support the video tag.</video>";
-    }
-    
-    popupContent += "<p><table>"
-    popupContent += "<tr><th>% of evacuees</th><th>Distance to nearest exit</th><th>Minimum time required to evacuate</th></tr>";
-    popupContent += "<tr><td>10%</td><td>"+Math.round(feature.properties[keys[0]])+" metres</td><td>"+Math.round(feature.properties[keys[1]])+" minutes</td></tr><tr><td>50%</td><td>"+Math.round(feature.properties[keys[2]])+" metres</td><td>"+Math.round(feature.properties[keys[3]])+" minutes</td></tr><tr><td>90%</td><td>"+Math.round(feature.properties[keys[4]])+" metres</td><td>"+Math.round(feature.properties[keys[5]])+" minutes</td></tr>";
-    popupContent += "</table></p>";
-
-    if (feature.geometry.type == 'Polygon'){
-        layer.bindPopup(popupContent)
-        .on({
-            click: zoomToFeature
+    function esc(text) {
+        return String(text).replace(/[&<>"']/g, function (c) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
         });
-    } else {
-        layer.bindPopup(popupContent);                
     }
-}
 
-function zoomToFeature(e) {
-    console.log(e)
-    map.setView(e.latlng,10)
-    .panBy([0,-250]);    
-    // map.fitBounds(e.target.getBounds(),{padding:[50,50]});                  
-}
+    function num(n) {
+        return Math.round(n).toLocaleString('en-GB');
+    }
 
-var colourscore = ['#ff6347', '#f57a44', '#ea8d41', '#de9e3e', '#d1af3a', '#c1bd36', '#b0cc31', '#9cd82a', '#82e622', '#5ff217', '#00ff00']
+    function stat(value, label) {
+        return '<div class="stat"><b>' + value + '</b><span>' + label + '</span></div>';
+    }
 
-var overview;
+    function popupHtml(feature) {
+        var p = feature.properties;
+        var isCity = feature.geometry.type !== 'Point';
+        var s = score(p);
+        var html = '<div class="popup">' +
+            '<h2>' + esc(p.name) + '</h2>' +
+            '<p class="kind">' + (isCity ? 'City overview' : 'Exit detail') + '</p>' +
+            '<div class="stats">' +
+            stat('<i class="badge" style="background:' + COLOURS[s] + '"></i>' + s + '/10', 'evacuation score') +
+            stat(num(p.pop), 'assumed evacuees');
+        if (isCity) html += stat(num(p.no_of_destins), 'identifiable exits');
+        html += '</div>';
 
-// GeoJSON overview layer with polygon boundaries
-$.getJSON('./overview.json', function(data) {
-    
-    console.log(data)
-
-    overview = L.geoJson(data, {
-
-        style: function (feature) {
-            s = score(feature.properties['D90%'],feature.properties['T90%'])
-            console.log(s)                    
-            return feature.properties && {
-                weight: 0,
-                color: "#FFF",
-                opacity: 1,
-                fillColor: colourscore[s],
-                fillOpacity: 0.5
-            };
-        },
-
-        onEachFeature: onEachFeature
-
-    }).addTo(map)
-    .on('click', onClick);;
-
-    map.fitBounds(overview.getBounds());
-});
-
-function onClick(e) {
-    $(".html5lightbox").html5lightbox();            
-}        
-
-var detail;
-
-// GeoJSON detail layer with polygon boundaries
-$.getJSON('./detail.json', function(data) {
-    
-    console.log(data)
-
-    detail = L.geoJson(data, {
-
-        pointToLayer: function (feature, latlng) {
-            s = score(feature.properties['D90%'],feature.properties['T90%'])
-            console.log(s)
-            return L.circleMarker(latlng, {
-                radius: 10,
-                fillColor: colourscore[s],
-                color: "#FFF",
-                weight: 2,
-                opacity: 1,
-                fillOpacity: 0.5
-            });
-        },
-
-        onEachFeature: onEachFeature
-
-    });
-});
-
-// control that shows state info on hover
-var info = L.control();
-
-info.onAdd = function () {
-    this._div = L.DomUtil.create('div', 'info');
-    this._div.innerHTML = "<h3>MassEvac . "+
-                          "<a href='http://brtknr.github.io/' target='_blank'>Blog</a> . "+
-                          "<a href='https://scholar.google.co.uk/citations?user=1j1MYeoAAAAJ' target='_blank'>Scholar</a>";
-    return this._div;
-};
-
-info.addTo(map);
-
-var help = L.control();            
-help.onAdd = function () {
-    this._div = L.DomUtil.create('div', 'info');
-    this.help = false;                
-    this.update();
-    return this._div;
-};
-help.update = function () {
-    if (this.helpToggle == true) {
-        this._div.innerHTML = "<p><a href='#' onclick='myhelp()'>Close</a></p>"+
-
-        "<h3>Zoom in and click on a city to begin.</h3>"+  
-        "Imagine your entire city has been ordered to evacuate. All the major roads are strained beyond their capacity. All the roads are completely packed with people and there seems to be little movement. We have all experienced this in a dense crowd at one point or another. This is neatly captured by this <a href='fd-figure.png' class='html5lightbox' title='Pedestrian Fundamental Diagram: The best flow here is around 3 agents per meter per second.'>'fundamental diagram'</a> which is an approximation of walking behaviour from observation of real people. We demonstrated this effect using our bespoke <a href='photos/BBK_9132.png' data-group='FON' class='html5lightbox' title='Sarah and Nick demonstrating our 'lentil-o-meter' at Festival of Nature 2014!'></a><a href='photos/BBK_9121.png' data-group='FON' class='html5lightbox' title='Neil and Bharat demonstrating our 'lentil-o-meter' at Festival of Nature 2014!'>'lentil-o-meter'</a> using lentil evacuees. Wouldn't it have been nice to know in advance what routes are more likely to be underused is such emergencies so that evacuees can make a more informed decision? As such, this website showcases total evacuation for some UK cities which Bharat is investigating as a part of his PhD. Feedback, feature and location requests are welcome. All information provided is intended to be consumed with a pinch of salt.<br/>"+                
-
-        "<h3>Evacuation score</h3>"+  
-        "The score is simply the ratio between 90% free flow time Tff90% (from free flow velocity 1.34 m/s and 90% distance to exit D90%) and 90% evacuation time estimate T90% (from the simulation). So, <p>score = Tff90%/T90% = (D90%/1.34/60)/T90%</p><br/>"+
-
-        "<h3> Assumptions:</h3><ol>"+
-        "<li> Evacuation type is a total evacuation scenario, for which exit nodes lie at intersection between major roads and city administrative boundary. <br/>"+
-        "<li> Evacuation mode is by walking only. <br/>"+
-        "<li> No dynamic routing due to bottlenecks.</ol><br/>"+
-
-        "<p>Website last updated: 20 May 2018</p>";
-        $(".html5lightbox").html5lightbox();
-    } else this._div.innerHTML = "<p><a href='#' onclick='myhelp()'>Help!</a></p>";
-};
-window.myhelp = function (){
-    help.helpToggle = !help.helpToggle;    
-    help.update()
-    map.fitBounds(group.getBounds());                
-}
-help.addTo(map);
-
-var popup = L.popup();
-
-function onMapClick(e) {
-    popup
-        .setLatLng(e.latlng)
-        .setContent(e.latlng.toString())
-        .openOn(map);
-}
-
-map
-    // Show latlng on right click
-    .on('contextmenu', onMapClick)
-    // When the zoom level is changes,
-    // decide whether to show different part of the map
-    .on('zoomend', function (e) {
-        var currentZoom = map.getZoom();
-        console.log(currentZoom)
-        if (currentZoom < 10){
-            map.removeLayer(detail)
-        } else {
-            map.addLayer(detail)
+        if (isCity && p.video) {
+            html += '<video controls preload="metadata" src="' + esc(encodeURI(p.video)) + '">' +
+                'Your browser does not support the video tag.</video>';
         }
+
+        html += '<table><thead><tr><th>Evacuees</th><th>Distance to nearest exit</th><th>Time to evacuate</th></tr></thead><tbody>';
+        ['10', '50', '90'].forEach(function (pc) {
+            html += '<tr><td>' + pc + '%</td><td>' + num(p['D' + pc + '%']) + ' m</td><td>' +
+                num(p['T' + pc + '%']) + ' min</td></tr>';
+        });
+        return html + '</tbody></table></div>';
+    }
+
+    function style(feature) {
+        return { weight: 0, fillColor: COLOURS[score(feature.properties)], fillOpacity: 0.55 };
+    }
+
+    // City polygons: clicking one zooms in to show its exits, then opens its summary.
+    var cityPopup = L.popup({ maxWidth: 360, autoPanPadding: [20, 20] });
+
+    function openCity(e) {
+        var feature = e.layer.feature;
+        if (map.getZoom() < DETAIL_ZOOM) {
+            map.setView(e.latlng, DETAIL_ZOOM, { animate: false });
+        }
+        cityPopup.setLatLng(e.latlng).setContent(popupHtml(feature)).openOn(map);
+    }
+
+    var exits = L.layerGroup();
+
+    function loadJson(url) {
+        return fetch(url).then(function (r) {
+            if (!r.ok) throw new Error(url + ': HTTP ' + r.status);
+            return r.json();
+        });
+    }
+
+    loadJson('overview.json').then(function (data) {
+        var cities = L.geoJSON(data, { style: style }).on('click', openCity).addTo(map);
+        map.fitBounds(cities.getBounds(), { padding: [20, 20] });
+    }).catch(function (err) { console.error(err); });
+
+    loadJson('detail.json').then(function (data) {
+        L.geoJSON(data, {
+            pointToLayer: function (feature, latlng) {
+                return L.circleMarker(latlng, {
+                    radius: 9,
+                    color: '#fff',
+                    weight: 2,
+                    fillColor: COLOURS[score(feature.properties)],
+                    fillOpacity: 0.75
+                });
+            },
+            onEachFeature: function (feature, layer) {
+                layer.bindPopup(popupHtml(feature), { maxWidth: 360 });
+            }
+        }).addTo(exits);
+        toggleExits();
+    }).catch(function (err) { console.error(err); });
+
+    // Exit markers only make sense once zoomed in to a city.
+    function toggleExits() {
+        if (map.getZoom() >= DETAIL_ZOOM) map.addLayer(exits);
+        else map.removeLayer(exits);
+    }
+    map.on('zoomend', toggleExits);
+
+    // Brand card with links and the About button.
+    var brand = L.control({ position: 'topleft' });
+    brand.onAdd = function () {
+        var div = L.DomUtil.create('div', 'card brand');
+        div.innerHTML =
+            '<h1>MassEvac</h1>' +
+            '<p>Simulated walking evacuation of UK cities. Zoom in and click a city to begin.</p>' +
+            '<div class="links">' +
+            '<button type="button" class="button" data-open="about">About</button>' +
+            '<a href="https://brtkwr.com/" target="_blank" rel="noopener">Blog</a>' +
+            '<a href="https://scholar.google.co.uk/citations?user=1j1MYeoAAAAJ" target="_blank" rel="noopener">Scholar</a>' +
+            '</div>';
+        L.DomEvent.disableClickPropagation(div);
+        return div;
+    };
+    brand.addTo(map);
+
+    var legend = L.control({ position: 'bottomleft' });
+    legend.onAdd = function () {
+        var div = L.DomUtil.create('div', 'card legend');
+        div.innerHTML = '<strong>Evacuation score</strong><div class="scale"></div>' +
+            '<p class="scale-labels"><span>0, slow</span><span>10, free flowing</span></p>';
+        return div;
+    };
+    legend.addTo(map);
+
+    // Dialogs: About and the image viewer.
+    var about = document.getElementById('about');
+    var viewer = document.getElementById('viewer');
+    var gallery = [];
+    var shown = 0;
+
+    function showImage(i) {
+        shown = (i + gallery.length) % gallery.length;
+        var link = gallery[shown];
+        viewer.querySelector('img').src = link.getAttribute('href');
+        viewer.querySelector('img').alt = link.dataset.caption;
+        viewer.querySelector('figcaption').textContent = link.dataset.caption;
+        viewer.querySelector('.viewer-nav').hidden = gallery.length < 2;
+    }
+
+    document.addEventListener('click', function (e) {
+        var opener = e.target.closest('[data-open]');
+        if (opener) {
+            document.getElementById(opener.dataset.open).showModal();
+            return;
+        }
+        var link = e.target.closest('a[data-gallery]');
+        if (link) {
+            e.preventDefault();
+            gallery = Array.prototype.slice.call(
+                document.querySelectorAll('a[data-gallery="' + link.dataset.gallery + '"]'));
+            showImage(gallery.indexOf(link));
+            viewer.showModal();
+            return;
+        }
+        var step = e.target.closest('[data-step]');
+        if (step) {
+            showImage(shown + Number(step.dataset.step));
+            return;
+        }
+        if (e.target.closest('[data-close]')) {
+            e.target.closest('dialog').close();
+            return;
+        }
+        // A click on the backdrop lands on the dialog element itself.
+        if (e.target === about || e.target === viewer) e.target.close();
     });
+
+    viewer.addEventListener('keydown', function (e) {
+        if (gallery.length < 2) return;
+        if (e.key === 'ArrowLeft') showImage(shown - 1);
+        if (e.key === 'ArrowRight') showImage(shown + 1);
+    });
+})();
