@@ -1,39 +1,63 @@
 <!DOCTYPE html>
-<html>
+<html lang="en-GB">
 <head>
-    <title>massevac.github.io</title>
     <meta charset="utf-8" />
+    <title>massevac.github.io</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Simulated walking evacuation of UK cities: evacuation scores, exit times and videos for 50 local authorities." />
+    <link rel="icon" href="logo/logo.png" />
 
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-    <link rel="stylesheet" href="leaflet-0.7.3/leaflet.css" />
+    <link rel="stylesheet" href="vendor/leaflet-1.9.4/leaflet.css" />
     <link rel="stylesheet" href="static/content.css" />
-    
-    <script type="text/javascript" src="html5lightbox/jquery.js"></script>
-    <script type="text/javascript" src="html5lightbox/html5lightbox.js"></script>
-
-    <script type="text/javascript">
-        var html5lightbox_options = {
-            watermark: "http://cdn.ientry.com/sites/webpronews/pictures/new-google-logo.jpg",
-            watermarklink: "http://html5box.com"
-        };
-    </script>     
-    
-    <script>
-      (function(i,s,o,g,r,a,m){i['GoogleAnalyticsObject']=r;i[r]=i[r]||function(){
-      (i[r].q=i[r].q||[]).push(arguments)},i[r].l=1*new Date();a=s.createElement(o),
-      m=s.getElementsByTagName(o)[0];a.async=1;a.src=g;m.parentNode.insertBefore(a,m)
-      })(window,document,'script','//www.google-analytics.com/analytics.js','ga');
-
-      ga('create', 'UA-56012994-1', 'auto');
-      ga('send', 'pageview');
-
-    </script>
-    
 </head>
 <body>
-    <div id="map"></div>
-    <script type="text/javascript" src="leaflet-0.7.3/leaflet.js"></script>  
-    <script type="text/javascript" src="static/content.js"></script>  
+    <main id="map" aria-label="Map of simulated city evacuations"></main>
+
+    <dialog id="about" class="sheet" aria-labelledby="about-title">
+        <header class="sheet-head">
+            <h2 id="about-title">About MassEvac</h2>
+            <button type="button" class="close" data-close aria-label="Close">&times;</button>
+        </header>
+
+        <div class="sheet-body">
+            <p class="lead">Zoom in and click on a city to begin.</p>
+
+            <p>Imagine your entire city has been ordered to evacuate. All the major roads are strained beyond their capacity. All the roads are completely packed with people and there seems to be little movement. We have all experienced this in a dense crowd at one point or another. This is neatly captured by this
+                <a href="fd-figure.png" data-gallery="fd" data-caption="Pedestrian fundamental diagram: the best flow here is around 3 agents per metre per second.">fundamental diagram</a>,
+                which is an approximation of walking behaviour from observation of real people. We demonstrated this effect using our bespoke
+                <a href="photos/BBK_9121.png" data-gallery="lentil" data-caption="Neil and Bharat demonstrating our lentil-o-meter at Festival of Nature 2014.">lentil-o-meter</a><a href="photos/BBK_9132.png" data-gallery="lentil" data-caption="Sarah and Nick demonstrating our lentil-o-meter at Festival of Nature 2014." hidden></a>
+                using lentil evacuees. Wouldn't it have been nice to know in advance what routes are more likely to be underused in such emergencies so that evacuees can make a more informed decision? As such, this website showcases total evacuation for some UK cities which Bharat investigated as a part of his PhD. Feedback, feature and location requests are welcome. All information provided is intended to be consumed with a pinch of salt.</p>
+
+            <h3>Evacuation score</h3>
+            <p>The score is the ratio between the 90% free-flow time T<sub>ff90%</sub> (from a free-flow walking speed of 1.34&nbsp;m/s and the 90% distance to an exit D<sub>90%</sub>) and the 90% evacuation time T<sub>90%</sub> from the simulation, out of 10:</p>
+            <p class="formula">score = T<sub>ff90%</sub> / T<sub>90%</sub> = (D<sub>90%</sub> / 1.34 / 60) / T<sub>90%</sub></p>
+            <div class="scale" aria-hidden="true"></div>
+            <p class="scale-labels"><span>0, slow</span><span>10, free flowing</span></p>
+
+            <h3>Assumptions</h3>
+            <ol>
+                <li>Evacuation type is a total evacuation scenario, for which exit nodes lie at the intersection between major roads and the city's administrative boundary.</li>
+                <li>Evacuation mode is by walking only.</li>
+                <li>No dynamic routing due to bottlenecks.</li>
+            </ol>
+
+            <p class="muted">Simulations last updated 20 May 2018.</p>
+        </div>
+    </dialog>
+
+    <dialog id="viewer" class="viewer" aria-label="Image viewer">
+        <button type="button" class="close" data-close aria-label="Close">&times;</button>
+        <figure>
+            <img alt="" />
+            <figcaption></figcaption>
+        </figure>
+        <nav class="viewer-nav" hidden>
+            <button type="button" data-step="-1" aria-label="Previous image">&lsaquo;</button>
+            <button type="button" data-step="1" aria-label="Next image">&rsaquo;</button>
+        </nav>
+    </dialog>
+
+    <script src="vendor/leaflet-1.9.4/leaflet.js"></script>
+    <script src="static/content.js"></script>
 </body>
 </html>
